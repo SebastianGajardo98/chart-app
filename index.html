@@ -21,7 +21,7 @@ button,input,select{font:inherit;color:inherit}
 <body>
 
 <style>
-#bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+#bar{position:relative;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
 #symbol{width:118px;height:36px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;font-size:16px}
 #symbol:focus-visible,#bar button:focus-visible,.chip input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
 .grp{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px}
@@ -44,7 +44,24 @@ button,input,select{font:inherit;color:inherit}
 #tfmin option{background:var(--panel);color:var(--ink)}
 #wlbtn{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
 #wlbtn[aria-pressed=true]{border-color:var(--acc);color:#fff}
-@media (max-width:600px){#bar{gap:6px 8px;padding:6px 8px}.chips{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chip{flex:none}#stxt{display:none}#status{margin-left:auto}.grp button{min-width:36px;padding:0 6px}}
+#tfsel,#indbtn{display:none}
+#tfsel{height:34px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-weight:700;cursor:pointer}
+#tfsel option{background:var(--panel);color:var(--ink)}
+#indbtn{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:700;font-style:italic;align-items:center}
+#indbtn[aria-expanded=true]{border-color:var(--acc);color:#fff}
+@media (max-width:600px){
+  #bar{flex-wrap:nowrap;gap:6px;padding:6px 8px}
+  #symbol{width:116px;height:34px;padding:0 8px}
+  #tfs{display:none}
+  #tfsel{display:block}
+  #indbtn{display:inline-flex}
+  #wlbtn{height:34px;padding:0 10px}
+  .chips{display:none;position:absolute;top:100%;left:0;right:0;padding:10px 8px;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 8px 16px rgba(0,0,0,.4)}
+  .chips.open{display:flex}
+  .chip span{height:36px;padding:0 14px;font-size:14px}
+  #stxt{display:none}
+  .lg .long{display:none}
+}
 </style>
 <header id="bar">
   <input id="symbol" list="symbols" value="BTCUSDT" spellcheck="false" autocomplete="off" aria-label="Par">
@@ -52,7 +69,9 @@ button,input,select{font:inherit;color:inherit}
     <option value="BTCUSDT"><option value="ETHUSDT"><option value="BNBUSDT"><option value="SOLUSDT"><option value="ETHBTC"><option value="BNBBTC">
   </datalist>
   <div class="grp" id="tfs" role="group" aria-label="Temporalidad"></div>
-  <div class="chips">
+  <select id="tfsel" aria-label="Temporalidad"></select>
+  <button id="indbtn" type="button" aria-expanded="false" aria-controls="chips" aria-label="Indicadores" title="Indicadores">ƒx</button>
+  <div class="chips" id="chips">
     <label class="chip"><input type="checkbox" id="t-ema"><span><i style="color:#2962ff"></i>EMA 10 · 55 · 200</span></label>
     <label class="chip"><input type="checkbox" id="t-vp"><span><i style="color:#4c7cf0"></i>Volume profile</span></label>
     <label class="chip"><input type="checkbox" id="t-vol"><span><i style="color:#787b86"></i>Volumen</span></label>
@@ -69,6 +88,8 @@ button,input,select{font:inherit;color:inherit}
 #chart{position:absolute;inset:0}
 .lg{position:absolute;left:8px;max-width:calc(100% - 96px);z-index:3;pointer-events:none;font-size:12px;line-height:1.5;color:var(--mute);text-shadow:0 0 4px var(--bg),0 0 4px var(--bg)}
 .lg strong{color:var(--ink);font-size:13px;margin-right:6px}
+.lg .px{font-size:18px;font-weight:600;margin-right:8px;font-variant-numeric:tabular-nums}
+.lg .row{display:block}
 .lg em{font-style:normal;margin-right:10px}
 #now{position:absolute;right:84px;bottom:36px;z-index:3;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:rgba(18,22,33,.9);cursor:pointer;color:var(--ink);font-size:12px}
 #now:focus-visible{outline:2px solid var(--acc)}
@@ -108,6 +129,8 @@ button,input,select{font:inherit;color:inherit}
 #wladd input{flex:1;height:34px;padding:0 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:16px;text-transform:uppercase}
 #wladd button{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
 .wln{margin:0;padding:6px 10px 10px;font-size:11px;color:var(--mute)}
+details.wln summary{cursor:pointer}
+details.wln p{margin:6px 0 0}
 @media (max-width:760px){#wl{position:absolute;inset:0;width:auto;z-index:8;border-left:0}}
 </style>
 <aside id="wl" aria-label="Lista de seguimiento">
@@ -117,22 +140,13 @@ button,input,select{font:inherit;color:inherit}
   </div>
   <form id="wladd"><input id="wlnew" placeholder="Ej: SOLUSDT" aria-label="Agregar par de Binance" spellcheck="false" autocomplete="off"><button type="submit">Agregar</button></form>
   <p class="wln">Cambio desde la apertura del día (00:00 UTC), como TradingView. BTCUSD viene de Coinbase; BTC.D, TOTAL y TOTAL2 se calculan con CoinGecko (cambio en 24 h) y pueden diferir un poco de TradingView. Toca un par de Binance para abrir su gráfico.</p>
+  <details class="wln"><summary>Cómo se calcula</summary>
+    <p>EMA 10, 55 y 200 sobre el cierre. Squeeze Momentum (SQZMOM_LB 20, 2, 20, 1,5 con rango verdadero): misma fórmula del script original de LazyBear, que en la práctica usa 1,5 también en las bandas de Bollinger. Cruces en cero: negro = squeeze activo, gris = liberado, azul = sin squeeze. ADX 14 (suavizado de Wilder) como línea blanca sobre el Squeeze, en su propia escala sin eje, con nivel clave en 23 (línea punteada). Volume profile del rango visible con 100 filas: reparte el volumen de cada vela de forma pareja entre su máximo y su mínimo (aproximación); la línea punteada es el POC y las barras más brillantes forman el área de valor del 70%. El reloj bajo el precio es lo que falta para que cierre la vela. Al desplazarte a la izquierda se carga más historia.</p>
+  </details>
+  <p class="wln">Precios públicos de Binance, Coinbase y CoinGecko, sin cuenta ni inicio de sesión. Gráficos: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener" style="color:#7aa2ff">TradingView Lightweight Charts</a> (código abierto).</p>
 </aside>
 </div>
 
-<style>
-footer{padding:6px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);background:var(--panel)}
-footer a{color:#7aa2ff}
-footer details{display:inline}
-footer summary{cursor:pointer;display:inline}
-footer p{margin:6px 0 2px;max-width:900px}
-</style>
-<footer>
-  Precios en vivo: datos públicos de Binance (sin cuenta ni inicio de sesión) · Gráficos: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (código abierto) ·
-  <details><summary>Cómo se calcula</summary>
-    <p>EMA 10, 55 y 200 sobre el cierre. Squeeze Momentum (SQZMOM_LB 20, 2, 20, 1,5 con rango verdadero): misma fórmula del script original de LazyBear, que en la práctica usa 1,5 también en las bandas de Bollinger. Cruces en cero: negro = squeeze activo, gris = liberado, azul = sin squeeze. ADX 14 (suavizado de Wilder) como línea blanca sobre el Squeeze, con su escala a la izquierda y nivel clave en 23. Volume profile del rango visible: reparte el volumen de cada vela de forma pareja entre su máximo y su mínimo (aproximación); la línea punteada es el POC y las barras más brillantes forman el área de valor del 70%. Al desplazarte a la izquierda se carga más historia.</p>
-  </details>
-</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
@@ -261,7 +275,7 @@ const chart = L && L.createChart($('chart'), {
 // ---------- Volume profile (dibujado detrás de las velas) ----------
 class VolumeProfile {
   constructor() { this.ver = 0; this.key = ''; this.p = null; this.view = { zOrder: () => 'bottom', renderer: () => ({ draw: t => this.draw(t) }) };
-    this.axis = { coordinate: () => this.pocY ?? -100, text: () => this.pocTxt || '', textColor: () => '#0b0e14', backColor: () => '#c9d4ff', visible: () => this.pocY != null }; }
+    this.axis = { coordinate: () => this.pocY ?? -100, text: () => this.pocTxt || '', textColor: () => '#0b0e14', backColor: () => '#c9d4ff', visible: () => this.pocY != null && innerWidth >= 600 }; }
   attached(p) { this.chart = p.chart; this.series = p.series; this.req = p.requestUpdate; }
   detached() { this.chart = null; }
   touch() { this.ver++; this.req && this.req(); }
@@ -274,7 +288,7 @@ class VolumeProfile {
     const a = Math.max(0, Math.floor(r.from)), b = Math.min(bars.length - 1, Math.ceil(r.to));
     if (b <= a) { this.p = null; return; }
     const key = a + '|' + b + '|' + this.ver;
-    if (key !== this.key) { this.key = key; this.p = IND.profile(bars, a, b, 40, 0.7); }
+    if (key !== this.key) { this.key = key; this.p = IND.profile(bars, a, b, 100, 0.7); }
     if (this.p) { const pp = this.p.lo + (this.p.poc + 0.5) * this.p.step; this.pocY = this.series.priceToCoordinate(pp); this.pocTxt = fmt(pp, prec); }
   }
   draw(target) {
@@ -292,6 +306,33 @@ class VolumeProfile {
     });
   }
 }
+
+// ---------- reloj de cierre de vela bajo el precio (como TradingView) ----------
+const TF_MS = { m: 60e3, h: 3600e3, d: 86400e3, w: 7 * 86400e3 };
+function barClose(t) {
+  if (cfg.tf === '1M') { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); }
+  const m = /^(\d+)([mhdw])$/.exec(cfg.tf); return m ? t + (+m[1]) * TF_MS[m[2]] : null;
+}
+const pad2 = n => String(n).padStart(2, '0');
+class Countdown {
+  constructor() { this.y = null; this.txt = ''; this.col = UP;
+    this.av = { coordinate: () => this.y ?? -100, text: () => this.txt, textColor: () => '#ffffff', backColor: () => this.col, visible: () => this.y != null && !!this.txt }; }
+  attached(p) { this.series = p.series; this.req = p.requestUpdate; this.iv = setInterval(() => this.req && this.req(), 1000); }
+  detached() { clearInterval(this.iv); this.series = null; }
+  paneViews() { return []; }
+  priceAxisViews() { return [this.av]; }
+  updateAllViews() {
+    this.y = null; if (!this.series || !bars.length) return;
+    const b = bars[bars.length - 1], end = barClose(b.t); if (!end) return;
+    const left = Math.floor((end - Date.now()) / 1000); if (left <= 0) return;
+    const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), mi = Math.floor(left % 3600 / 60), se = left % 60;
+    this.txt = d ? `${d}d ${pad2(h)}h` : h ? `${pad2(h)}:${pad2(mi)}:${pad2(se)}` : `${pad2(mi)}:${pad2(se)}`;
+    this.col = b.c >= b.o ? UP : DN;
+    const y = this.series.priceToCoordinate(b.c); if (y == null) return;
+    this.y = y + 17;
+  }
+}
+const DAY = {}; // apertura del día (00:00 UTC) por par, para el cambio diario de la leyenda
 
 // ---------- cruces del Squeeze en la línea de cero ----------
 class ZeroCrosses {
@@ -392,15 +433,16 @@ function build() {
   for (const k in S) { try { chart.removeSeries(S[k]); } catch (e) {} }
   S = {}; vp = null;
   while (chart.panes().length > 1) chart.removePane(chart.panes().length - 1);
-  chart.applyOptions({ leftPriceScale: { visible: !!(cfg.adx && cfg.sqz), borderColor: '#232838' } });
+  chart.applyOptions({ leftPriceScale: { visible: false } });
   const pf = { type: 'custom', minMove: 10 ** -prec, formatter: v => fmt(v, prec) };
   S.candle = chart.addSeries(L.CandlestickSeries, { upColor: UP, downColor: DN, borderVisible: false, wickUpColor: UP, wickDownColor: DN, priceFormat: pf }, 0);
   if (cfg.vp) { vp = new VolumeProfile(); S.candle.attachPrimitive(vp); }
+  S.candle.attachPrimitive(new Countdown());
   if (cfg.vol) { S.vol = chart.addSeries(L.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 0); S.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } }); }
   if (cfg.ema) {
-    S.e10 = chart.addSeries(L.LineSeries, { color: '#2962ff', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
-    S.e55 = chart.addSeries(L.LineSeries, { color: '#ff9800', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
-    S.e200 = chart.addSeries(L.LineSeries, { color: '#a8325e', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
+    S.e10 = chart.addSeries(L.LineSeries, { color: '#2962ff', lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
+    S.e55 = chart.addSeries(L.LineSeries, { color: '#ff9800', lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
+    S.e200 = chart.addSeries(L.LineSeries, { color: '#a8325e', lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
   }
   let p = 1; pane.sqz = pane.adx = -1;
   if (cfg.sqz) {
@@ -410,14 +452,14 @@ function build() {
   }
   if (cfg.adx) {
     const f2 = { type: 'custom', minMove: 0.1, formatter: v => fmt(v, 1) };
-    const own = !S.sqz, ap = own ? p : pane.sqz; // encima del Squeeze, con escala a la izquierda
-    S.adx = chart.addSeries(L.LineSeries, { color: '#ffffff', lineWidth: 2, priceScaleId: own ? 'right' : 'left', priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: f2 }, ap);
-    if (!own) chart.priceScale('left', ap).applyOptions({ visible: true, borderColor: '#232838', scaleMargins: { top: 0.08, bottom: 0.08 } });
-    S.adx.createPriceLine({ price: 23, color: 'rgba(255,255,255,0.35)', lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: true, title: '' });
+    const own = !S.sqz, ap = own ? p : pane.sqz; // encima del Squeeze, en su propia escala sin eje (como TradingView)
+    S.adx = chart.addSeries(L.LineSeries, { color: '#ffffff', lineWidth: 2, priceScaleId: own ? 'right' : 'adx', lastValueVisible: own, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: f2 }, ap);
+    if (!own) S.adx.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 } });
+    S.adx.createPriceLine({ price: 23, color: 'rgba(255,255,255,0.35)', lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: own, title: '' });
     pane.adx = own ? p++ : -1;
   }
   const narrow = innerWidth < 600;
-  chart.panes().forEach((pn, i) => pn.setStretchFactor(i === 0 ? (narrow ? 1.9 : 3) : 1));
+  chart.panes().forEach((pn, i) => pn.setStretchFactor(i === 0 ? (narrow ? 1.45 : 3) : 1));
   if (bars.length) { setAll(); if (vr) chart.timeScale().setVisibleLogicalRange(vr); }
   requestAnimationFrame(place);
 }
@@ -426,20 +468,27 @@ function build() {
 let lastHover = null;
 function legend(i) {
   if (!bars.length || !ind) return;
-  if (i == null || i < 0 || i >= bars.length) i = bars.length - 1;
-  const b = bars[i], pc = i > 0 ? bars[i - 1].c : b.o, ch = (b.c - pc) / pc * 100, col = b.c >= b.o ? UP : DN;
-  const tfl = (TFS.concat(TFMIN).find(x => x[0] === cfg.tf) || [, cfg.tf])[1];
-  let h = `<strong>${cfg.symbol} · ${tfl}</strong><em>A <span style="color:${col}">${fmt(b.o, prec)}</span></em><em>Máx <span style="color:${col}">${fmt(b.h, prec)}</span></em><em>Mín <span style="color:${col}">${fmt(b.l, prec)}</span></em><em>C <span style="color:${col}">${fmt(b.c, prec)}</span></em><em style="color:${col}">${ch >= 0 ? '+' : ''}${fmt(ch, 2)}%</em>`;
-  const extra = [];
-  if (S.e10) extra.push(`<em>EMA 10 <span style="color:#5b8cff">${fmt(ind.e10[i], prec)}</span></em><em>55 <span style="color:#ffa726">${fmt(ind.e55[i], prec)}</span></em><em>200 <span style="color:#d0527f">${fmt(ind.e200[i], prec)}</span></em>`);
-  if (S.vol) extra.push(`<em>Vol ${fmtVol(b.v)}</em>`);
-  $('lg0').innerHTML = h + (extra.length ? '<br>' + extra.join('') : '');
+  const hover = i != null && i >= 0 && i < bars.length;
+  if (!hover) i = bars.length - 1;
+  const b = bars[i], tfl = (TFS.concat(TFMIN).find(x => x[0] === cfg.tf) || [, cfg.tf])[1], sg = v => v >= 0 ? '+' : '';
+  let top;
+  if (hover) { // vela bajo el cursor: A, Máx, Mín, C
+    const pc = i > 0 ? bars[i - 1].c : b.o, ch = (b.c - pc) / pc * 100, col = b.c >= b.o ? UP : DN;
+    top = `<em>A <span style="color:${col}">${fmt(b.o, prec)}</span></em><em>Máx <span style="color:${col}">${fmt(b.h, prec)}</span></em><em>Mín <span style="color:${col}">${fmt(b.l, prec)}</span></em><em>C <span style="color:${col}">${fmt(b.c, prec)}</span></em><em style="color:${col}">${sg(ch)}${fmt(ch, 2)}%</em>`;
+  } else { // precio actual y cambio del día, como TradingView
+    const o = DAY[cfg.symbol] ?? (bars.length > 1 ? bars[bars.length - 2].c : b.o), d = b.c - o, pct = d / o * 100, col = d >= 0 ? UP : DN;
+    top = `<span class="px" style="color:${col}">${fmt(b.c, prec)}</span><em style="color:${col}">${sg(d)}${fmt(d, prec)} (${sg(pct)}${fmt(pct, 2)}%)</em>`;
+  }
+  let h = `<span class="row"><strong>${cfg.symbol} · ${tfl}</strong></span><span class="row">${top}</span>`;
+  if (S.e10) h += `<span class="row"><em>EMA <span class="long">10</span> <span style="color:#5b8cff">${fmt(ind.e10[i], prec)}</span> <span class="long">55</span> <span style="color:#ffa726">${fmt(ind.e55[i], prec)}</span> <span class="long">200</span> <span style="color:#d0527f">${fmt(ind.e200[i], prec)}</span></em></span>`;
+  if (S.vol) h += `<span class="row"><em>Vol ${fmtVol(b.v)}</em></span>`;
+  $('lg0').innerHTML = h;
   let adxTxt = '';
-  if (S.adx) { const a = ind.dm.adx[i], t = a == null ? '' : a >= 23 ? 'con tendencia' : 'sin tendencia clara'; adxTxt = `<strong>ADX</strong><em>14 · 23</em><em><span style="color:#fff">${fmt(a, 1)}</span> ${t}</em>`; }
+  if (S.adx) { const a = ind.dm.adx[i], t = a == null ? '' : a >= 23 ? 'con tendencia' : 'sin tendencia clara'; adxTxt = `<span class="row"><strong>ADX</strong><em>14 · 23</em><em><span style="color:#fff">${fmt(a, 1)}</span> <span class="long">${t}</span></em></span>`; }
   if (S.sqz) {
     const v = ind.sq.val[i], s = ind.sq.state[i];
     const st = s === 'on' ? 'squeeze activo' : s === 'off' ? 'liberado' : s === 'none' ? 'sin squeeze' : '–';
-    $('lg1').innerHTML = `<strong>SQZMOM_LB</strong><em>20 2 20 1,5</em><em><span style="color:${v == null ? '#8a8f9c' : sqzColor(i)}">${fmt(v, prec)}</span></em><em><span style="color:${s ? (s === 'on' ? '#cfd3dc' : DOT[s]) : '#8a8f9c'}">+</span> ${st}</em>` + (S.adx && pane.adx < 0 ? '<br>' + adxTxt : '');
+    $('lg1').innerHTML = `<span class="row"><strong>SQZMOM_LB</strong><em>20 2 20 1,5</em><em><span style="color:${v == null ? '#8a8f9c' : sqzColor(i)}">${fmt(v, prec)}</span></em><em><span style="color:${s ? (s === 'on' ? '#cfd3dc' : DOT[s]) : '#8a8f9c'}">+</span> <span class="long">${st}</span></em></span>` + (S.adx && pane.adx < 0 ? adxTxt : '');
   } else $('lg1').innerHTML = '';
   $('lg2').innerHTML = pane.adx >= 0 ? adxTxt : '';
 }
@@ -463,8 +512,10 @@ async function load() {
     await loadTicks([cfg.symbol]).catch(() => {}); if (my !== loadId) return;
     bars = got; prec = TICK[cfg.symbol] ?? precisionFor(bars[bars.length - 1].c); reindex();
     setStatus('retry', 'Conectando al tiempo real…');
+    if (!(cfg.symbol in DAY)) wlDay();
     build();
-    chart.timeScale().setVisibleLogicalRange({ from: bars.length - 160, to: bars.length + 10 });
+    const plotW = Math.max(200, $('wrap').clientWidth - 70), nBars = Math.round(plotW / (innerWidth < 600 ? 3.6 : 6.5));
+    chart.timeScale().setVisibleLogicalRange({ from: bars.length - nBars, to: bars.length + (innerWidth < 600 ? 6 : 10) });
     openWS();
   } catch (e) {
     if (my !== loadId) return;
@@ -520,10 +571,12 @@ function tick(b) {
 
 // ---------- controles ----------
 $('tfs').innerHTML = `<select id="tfmin" aria-label="Minutos"><option value="">min</option>${TFMIN.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>` + TFS.map(([v, t]) => `<button type="button" data-tf="${v}">${t}</button>`).join('');
-const tfmin = $('tfmin');
+const tfmin = $('tfmin'), tfsel = $('tfsel');
+tfsel.innerHTML = TFMIN.concat(TFS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+tfsel.addEventListener('change', () => setTf(tfsel.value));
 function showTf() {
   $('tfs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.tf === cfg.tf));
-  const isMin = TFMIN.some(x => x[0] === cfg.tf); tfmin.value = isMin ? cfg.tf : ''; tfmin.classList.toggle('on', isMin);
+  const isMin = TFMIN.some(x => x[0] === cfg.tf); tfmin.value = isMin ? cfg.tf : ''; tfmin.classList.toggle('on', isMin); tfsel.value = cfg.tf;
 }
 function setTf(v) { if (!v || v === cfg.tf) return showTf(); cfg.tf = v; save(); showTf(); load(); }
 $('tfs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTf(b.dataset.tf); });
@@ -539,6 +592,11 @@ sym.addEventListener('keydown', e => { if (e.key === 'Enter') { sym.blur(); setS
   c.addEventListener('change', () => { cfg[k] = c.checked; save(); build(); legend(lastHover); });
 });
 $('now').addEventListener('click', () => chart && chart.timeScale().scrollToRealTime());
+const indbtn = $('indbtn'), chips = $('chips');
+const setInd = open => { chips.classList.toggle('open', open); indbtn.setAttribute('aria-expanded', open); };
+indbtn.addEventListener('click', e => { e.stopPropagation(); setInd(!chips.classList.contains('open')); });
+document.addEventListener('click', e => { if (chips.classList.contains('open') && !chips.contains(e.target)) setInd(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setInd(false); });
 
 // ---------- lista de seguimiento ----------
 const SPECIAL = { BTCUSD: 'Coinbase', 'BTC.D': 'CoinGecko · 24 h', TOTAL: 'CoinGecko · 24 h', TOTAL2: 'CoinGecko · 24 h' };
@@ -574,7 +632,7 @@ function paintWl() {
   }
 }
 async function wlDay() { // apertura del día UTC de cada par de Binance
-  const syms = cfg.wl.filter(isBin); if (!syms.length) return;
+  const syms = [...new Set(cfg.wl.filter(isBin).concat(cfg.symbol))];
   loadTicks(syms).then(schedulePaint, () => {});
   const ask = async list => {
     for (const base of REST) {
@@ -584,8 +642,8 @@ async function wlDay() { // apertura del día UTC de cada par de Binance
   };
   let res = await ask(syms);
   if (res === 'bad') { res = []; await Promise.all(syms.map(async x => { const y = await ask([x]); if (y === 'bad') Q[x] = { bad: true }; else if (Array.isArray(y)) res.push(...y); })); }
-  if (Array.isArray(res)) for (const t of res) { const q = Q[t.symbol] && !Q[t.symbol].bad ? Q[t.symbol] : (Q[t.symbol] = { kind: 'price' }); q.open = +t.openPrice; if (q.price == null) q.price = +t.lastPrice; }
-  dayKey = utcDay(); schedulePaint();
+  if (Array.isArray(res)) for (const t of res) { const q = Q[t.symbol] && !Q[t.symbol].bad ? Q[t.symbol] : (Q[t.symbol] = { kind: 'price' }); q.open = +t.openPrice; DAY[t.symbol] = +t.openPrice; if (q.price == null) q.price = +t.lastPrice; }
+  dayKey = utcDay(); schedulePaint(); legend(lastHover);
 }
 function wlOpenWs() {
   clearTimeout(wlTimer); if (wlWs) { const w = wlWs; wlWs = null; try { w.close(); } catch (e) {} }
