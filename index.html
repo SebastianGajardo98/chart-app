@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121621">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Chart App">
+<title>Chart App</title>
+<style>
+:root{--bg:#0b0e14;--panel:#121621;--line:#232838;--ink:#d1d4dc;--mute:#8a8f9c;--up:#26a69a;--dn:#ef5350;--acc:#2962ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+#symbol{width:118px;height:36px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;font-size:16px}
+#symbol:focus-visible,#bar button:focus-visible,.chip input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
+.grp{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px}
+.grp button{height:30px;min-width:40px;padding:0 8px;border:0;border-radius:4px;background:none;cursor:pointer;color:var(--mute);font-weight:600}
+.grp button[aria-pressed=true]{background:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;width:1px;height:1px}
+.chip span{display:inline-flex;align-items:center;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:15px;color:var(--mute);font-size:13px;user-select:none}
+.chip input:checked+span{color:var(--ink);border-color:#3b4256;background:#1a1f2d}
+.chip i{width:8px;height:8px;border-radius:50%;margin-right:6px;background:currentColor}
+
+#status{margin-left:auto;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#status b{width:8px;height:8px;border-radius:50%;background:#787b86}
+#status[data-s=live] b{background:var(--up)}
+#status[data-s=retry] b{background:#f5a623}
+#status[data-s=error] b{background:var(--dn)}
+#tfmin{height:30px;border:0;border-radius:4px;background:none;color:var(--mute);font-weight:600;padding:0 4px;cursor:pointer}
+#tfmin.on{background:var(--acc);color:#fff}
+#tfmin option{background:var(--panel);color:var(--ink)}
+#wlbtn{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600}
+#wlbtn[aria-pressed=true]{border-color:var(--acc);color:#fff}
+@media (max-width:600px){#bar{gap:6px 8px;padding:6px 8px}.chips{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chip{flex:none}#stxt{display:none}#status{margin-left:auto}.grp button{min-width:36px;padding:0 6px}}
+</style>
+<header id="bar">
+  <input id="symbol" list="symbols" value="BTCUSDT" spellcheck="false" autocomplete="off" aria-label="Par">
+  <datalist id="symbols">
+    <option value="BTCUSDT"><option value="ETHUSDT"><option value="BNBUSDT"><option value="SOLUSDT"><option value="ETHBTC"><option value="BNBBTC">
+  </datalist>
+  <div class="grp" id="tfs" role="group" aria-label="Temporalidad"></div>
+  <div class="chips">
+    <label class="chip"><input type="checkbox" id="t-ema"><span><i style="color:#2962ff"></i>EMA 10 · 55 · 200</span></label>
+    <label class="chip"><input type="checkbox" id="t-vp"><span><i style="color:#4c7cf0"></i>Volume profile</span></label>
+    <label class="chip"><input type="checkbox" id="t-vol"><span><i style="color:#787b86"></i>Volumen</span></label>
+    <label class="chip"><input type="checkbox" id="t-sqz"><span><i style="color:#00e676"></i>Squeeze</span></label>
+    <label class="chip"><input type="checkbox" id="t-adx"><span><i style="color:#e0e3eb"></i>ADX</span></label>
+  </div>
+  <button id="wlbtn" type="button" aria-pressed="false" aria-controls="wl">Lista</button>
+  <span id="status" data-s="load"><b></b><span id="stxt">Cargando…</span></span>
+</header>
+
+<style>
+#body{position:relative;flex:1;display:flex;min-height:0}
+#wrap{position:relative;flex:1}
+#chart{position:absolute;inset:0}
+.lg{position:absolute;left:8px;max-width:calc(100% - 96px);z-index:3;pointer-events:none;font-size:12px;line-height:1.5;color:var(--mute);text-shadow:0 0 4px var(--bg),0 0 4px var(--bg)}
+.lg strong{color:var(--ink);font-size:13px;margin-right:6px}
+.lg em{font-style:normal;margin-right:10px}
+#now{position:absolute;right:84px;bottom:36px;z-index:3;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:rgba(18,22,33,.9);cursor:pointer;color:var(--ink);font-size:12px}
+#now:focus-visible{outline:2px solid var(--acc)}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute);z-index:4;background:var(--bg)}
+</style>
+<div id="body">
+<main id="wrap">
+  <div id="chart"></div>
+  <div class="lg" id="lg0"></div>
+  <div class="lg" id="lg1"></div>
+  <div class="lg" id="lg2"></div>
+  <div id="msg"></div>
+  <button id="now" type="button" aria-label="Ir a la última vela">Último »</button>
+</main>
+
+<style>
+#wl{width:380px;flex:none;display:none;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
+#wl.open{display:flex}
+.wlh{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.wlh strong{flex:1;font-size:12px;letter-spacing:.04em;color:var(--mute)}
+.wlh button{height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-size:12px}
+#wlscroll{overflow:auto;flex:1}
+#wlt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#wlt th{position:sticky;top:0;background:var(--panel);color:var(--mute);font-weight:500;font-size:11px;text-align:right;padding:6px;border-bottom:1px solid var(--line)}
+#wlt th:first-child{text-align:left}
+#wlt td{padding:8px 6px;text-align:right;border-bottom:1px solid #1a1f2c;white-space:nowrap}
+#wlt td:first-child{text-align:left;font-weight:600}
+#wlt td small{display:block;font-weight:400;font-size:10px;color:var(--mute)}
+#wlt tr.go{cursor:pointer}
+#wlt tr.go:hover td{background:#171c29}
+#wlt tr.cur td{background:#1a2133}
+#wlt td.x{width:28px;padding:0 4px 0 0}
+#wlt td.x button{width:24px;height:24px;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:4px}
+#wlt td.x button:hover{background:#2a2f3d;color:var(--ink)}
+.u{color:var(--up)}.d{color:var(--dn)}
+#wladd{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+#wladd input{flex:1;height:34px;padding:0 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:16px;text-transform:uppercase}
+#wladd button{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.wln{margin:0;padding:6px 10px 10px;font-size:11px;color:var(--mute)}
+@media (max-width:760px){#wl{position:absolute;inset:0;width:auto;z-index:8;border-left:0}}
+</style>
+<aside id="wl" aria-label="Lista de seguimiento">
+  <div class="wlh"><strong>LISTA</strong><button id="wlclose" type="button">Cerrar</button></div>
+  <div id="wlscroll">
+    <table id="wlt"><thead><tr><th>Símbolo</th><th>Último</th><th>Cambio</th><th>%</th><th aria-label="Quitar"></th></tr></thead><tbody id="wlb"></tbody></table>
+  </div>
+  <form id="wladd"><input id="wlnew" placeholder="Ej: SOLUSDT" aria-label="Agregar par de Binance" spellcheck="false" autocomplete="off"><button type="submit">Agregar</button></form>
+  <p class="wln">Cambio desde la apertura del día (00:00 UTC), como TradingView. BTCUSD viene de Coinbase; BTC.D, TOTAL y TOTAL2 se calculan con CoinGecko (cambio en 24 h) y pueden diferir un poco de TradingView. Toca un par de Binance para abrir su gráfico.</p>
+</aside>
+</div>
+
+<style>
+footer{padding:6px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);background:var(--panel)}
+footer a{color:#7aa2ff}
+footer details{display:inline}
+footer summary{cursor:pointer;display:inline}
+footer p{margin:6px 0 2px;max-width:900px}
+</style>
+<footer>
+  Precios en vivo: datos públicos de Binance (sin cuenta ni inicio de sesión) · Gráficos: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> (código abierto) ·
+  <details><summary>Cómo se calcula</summary>
+    <p>EMA 10, 55 y 200 sobre el cierre. Squeeze Momentum (SQZMOM_LB 20, 2, 20, 1,5 con rango verdadero): misma fórmula del script original de LazyBear, que en la práctica usa 1,5 también en las bandas de Bollinger. Cruces en cero: negro = squeeze activo, gris = liberado, azul = sin squeeze. ADX 14 (suavizado de Wilder) como línea blanca sobre el Squeeze, con su escala a la izquierda y nivel clave en 23. Volume profile del rango visible: reparte el volumen de cada vela de forma pareja entre su máximo y su mínimo (aproximación); la línea punteada es el POC y las barras más brillantes forman el área de valor del 70%. Al desplazarte a la izquierda se carga más historia.</p>
+  </details>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+// ==INDICADORES==
+const IND = (() => {
+  const N = null;
+  function sma(a, n) {
+    const o = new Array(a.length).fill(N); let s = 0, bad = 0;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i]; if (x == null) bad++; else s += x;
+      if (i >= n) { const y = a[i - n]; if (y == null) bad--; else s -= y; }
+      if (i >= n - 1 && bad === 0) o[i] = s / n;
+    }
+    return o;
+  }
+  function seeded(a, n, k) { // EMA/RMA estilo Pine: parte con la media simple
+    const o = new Array(a.length).fill(N), seed = sma(a, n); let p = N;
+    for (let i = 0; i < a.length; i++) {
+      if (p == null) { if (seed[i] != null) p = seed[i]; }
+      else if (a[i] != null) p = k * a[i] + (1 - k) * p;
+      o[i] = p;
+    }
+    return o;
+  }
+  const ema = (a, n) => seeded(a, n, 2 / (n + 1));
+  const rma = (a, n) => seeded(a, n, 1 / n);
+  function win(a, n, f) {
+    const o = new Array(a.length).fill(N);
+    for (let i = n - 1; i < a.length; i++) {
+      const w = a.slice(i - n + 1, i + 1); if (w.some(x => x == null)) continue; o[i] = f(w);
+    }
+    return o;
+  }
+  const highest = (a, n) => win(a, n, w => Math.max(...w));
+  const lowest = (a, n) => win(a, n, w => Math.min(...w));
+  const stdev = (a, n) => win(a, n, w => { const m = w.reduce((s, x) => s + x, 0) / n; return Math.sqrt(w.reduce((s, x) => s + (x - m) ** 2, 0) / n); });
+  function linreg(a, n) {
+    const xm = (n - 1) / 2; let sxx = 0; for (let x = 0; x < n; x++) sxx += (x - xm) ** 2;
+    return win(a, n, w => { const ym = w.reduce((s, y) => s + y, 0) / n; let sxy = 0; w.forEach((y, j) => { sxy += (j - xm) * (y - ym); }); return ym + (sxy / sxx) * (n - 1 - xm); });
+  }
+  const trueRange = (h, l, c) => h.map((x, i) => i === 0 ? N : Math.max(x - l[i], Math.abs(x - c[i - 1]), Math.abs(l[i] - c[i - 1])));
+  // Squeeze Momentum Indicator [LazyBear]
+  function squeeze(h, l, c, o = {}) {
+    const { length = 20, lengthKC = 20, multKC = 1.5, useTR = true } = o;
+    const basis = sma(c, length), sd = stdev(c, length);
+    const rng = useTR ? trueRange(h, l, c) : h.map((x, i) => x - l[i]);
+    const ma = sma(c, lengthKC), rngma = sma(rng, lengthKC), hh = highest(h, lengthKC), ll = lowest(l, lengthKC);
+    const src = c.map((x, i) => hh[i] == null || ma[i] == null ? N : x - ((hh[i] + ll[i]) / 2 + ma[i]) / 2);
+    const val = linreg(src, lengthKC);
+    const state = c.map((_, i) => {
+      if (basis[i] == null || rngma[i] == null) return N;
+      const dev = multKC * sd[i], uB = basis[i] + dev, lB = basis[i] - dev, uK = ma[i] + rngma[i] * multKC, lK = ma[i] - rngma[i] * multKC;
+      return lB > lK && uB < uK ? 'on' : lB < lK && uB > uK ? 'off' : 'none';
+    });
+    return { val, state };
+  }
+  // DMI / ADX (Wilder), como el ADX integrado de TradingView
+  function dmi(h, l, c, len = 14, adxLen = 14) {
+    const n = h.length, up = new Array(n).fill(N), dn = new Array(n).fill(N);
+    for (let i = 1; i < n; i++) { const u = h[i] - h[i - 1], d = l[i - 1] - l[i]; up[i] = u > d && u > 0 ? u : 0; dn[i] = d > u && d > 0 ? d : 0; }
+    const tr = rma(trueRange(h, l, c), len), pr = rma(up, len), mr = rma(dn, len);
+    const plus = new Array(n).fill(N), minus = new Array(n).fill(N); let lp = N, lm = N;
+    for (let i = 0; i < n; i++) { if (tr[i] != null && pr[i] != null && tr[i] !== 0) { lp = 100 * pr[i] / tr[i]; lm = 100 * mr[i] / tr[i]; } plus[i] = lp; minus[i] = lm; }
+    const dx = plus.map((p, i) => p == null ? N : Math.abs(p - minus[i]) / (p + minus[i] === 0 ? 1 : p + minus[i]));
+    return { plus, minus, adx: rma(dx, adxLen).map(x => x == null ? N : 100 * x) };
+  }
+  // Volume profile del tramo [a, b]
+  function profile(bars, a, b, rows = 40, va = 0.7) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = a; i <= b; i++) { if (bars[i].l < lo) lo = bars[i].l; if (bars[i].h > hi) hi = bars[i].h; }
+    if (!(hi > lo)) return null;
+    const step = (hi - lo) / rows, vol = new Array(rows).fill(0);
+    for (let i = a; i <= b; i++) {
+      const { h, l, v } = bars[i];
+      if (h === l) { vol[Math.min(rows - 1, Math.floor((l - lo) / step))] += v; continue; }
+      const r0 = Math.max(0, Math.floor((l - lo) / step)), r1 = Math.min(rows - 1, Math.floor((h - lo) / step));
+      for (let r = r0; r <= r1; r++) { const top = lo + (r + 1) * step, bot = lo + r * step; vol[r] += v * (Math.min(h, top) - Math.max(l, bot)) / (h - l); }
+    }
+    const total = vol.reduce((s, x) => s + x, 0); let poc = 0;
+    vol.forEach((x, i) => { if (x > vol[poc]) poc = i; });
+    let vaLo = poc, vaHi = poc, acc = vol[poc];
+    while (acc < total * va && (vaLo > 0 || vaHi < rows - 1)) {
+      const dnv = vaLo > 0 ? vol[vaLo - 1] : -1, upv = vaHi < rows - 1 ? vol[vaHi + 1] : -1;
+      if (upv >= dnv) acc += vol[++vaHi]; else acc += vol[--vaLo];
+    }
+    return { lo, step, vol, poc, vaLo, vaHi, max: vol[poc] };
+  }
+  return { sma, ema, rma, stdev, highest, lowest, linreg, trueRange, squeeze, dmi, profile };
+})();
+// ==FIN==
+
+{
+const L = window.LightweightCharts;
+const $ = id => document.getElementById(id);
+const REST = ['https://api.binance.com', 'https://data-api.binance.vision'];
+const WSS = ['wss://stream.binance.com:9443/ws/', 'wss://data-stream.binance.vision/ws/'];
+const TFS = [['1h', '1h'], ['4h', '4h'], ['1d', '1D'], ['1w', '1S'], ['1M', '1M']];
+const TFMIN = [['1m', '1m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m']];
+const UP = '#26a69a', DN = '#ef5350';
+const SQZ = { up: '#00ff00', upw: '#008000', dn: '#ff0000', dnw: '#800000' };
+const DOT = { on: '#000000', off: '#808080', none: '#2962ff' };
+const fill = (c, a) => 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',' + a + ')';
+const KEY = 'mi-grafico-cripto-v1';
+const DEF_WL = ['RAYUSDT', 'BNBUSDT', 'NEOUSDT', 'BTCUSDT', 'BTCUSD', 'ETHUSDT', 'BTC.D', 'TOTAL', 'DOTUSDT', 'TOTAL2', 'PAXGUSDT', 'ADAUSDT', 'XRPUSDT'];
+const cfg = { symbol: 'BTCUSDT', tf: '4h', ema: true, vp: true, vol: false, sqz: true, adx: true, wl: DEF_WL.slice(), wlOpen: innerWidth > 760 };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} };
+
+const msg = $('msg');
+if (!L) { msg.style.display = 'flex'; msg.textContent = 'No se pudo cargar la librería de gráficos. Revisa tu conexión a internet y recarga la página.'; }
+
+let bars = [], byTime = new Map(), ind = null, S = {}, vp = null, prec = 2;
+let loadingOld = false, noMore = false, loadId = 0;
+const pane = { sqz: -1, adx: -1 };
+
+const chart = L && L.createChart($('chart'), {
+  autoSize: true,
+  layout: { background: { type: 'solid', color: '#0b0e14' }, textColor: '#9aa0ad', fontSize: 11, panes: { separatorColor: '#232838', separatorHoverColor: '#3a4156', enableResize: true } },
+  grid: { vertLines: { color: '#141824' }, horzLines: { color: '#141824' } },
+  crosshair: { mode: L.CrosshairMode.Normal },
+  rightPriceScale: { borderColor: '#232838' },
+  timeScale: { borderColor: '#232838', timeVisible: true, secondsVisible: false, rightOffset: 10 },
+  localization: { locale: 'es-CL' },
+});
+
+// ---------- Volume profile (dibujado detrás de las velas) ----------
+class VolumeProfile {
+  constructor() { this.ver = 0; this.key = ''; this.p = null; this.view = { zOrder: () => 'bottom', renderer: () => ({ draw: t => this.draw(t) }) };
+    this.axis = { coordinate: () => this.pocY ?? -100, text: () => this.pocTxt || '', textColor: () => '#0b0e14', backColor: () => '#c9d4ff', visible: () => this.pocY != null }; }
+  attached(p) { this.chart = p.chart; this.series = p.series; this.req = p.requestUpdate; }
+  detached() { this.chart = null; }
+  touch() { this.ver++; this.req && this.req(); }
+  paneViews() { return [this.view]; }
+  priceAxisViews() { return [this.axis]; }
+  updateAllViews() {
+    this.pocY = null;
+    const r = this.chart && this.chart.timeScale().getVisibleLogicalRange();
+    if (!r || !bars.length) { this.p = null; return; }
+    const a = Math.max(0, Math.floor(r.from)), b = Math.min(bars.length - 1, Math.ceil(r.to));
+    if (b <= a) { this.p = null; return; }
+    const key = a + '|' + b + '|' + this.ver;
+    if (key !== this.key) { this.key = key; this.p = IND.profile(bars, a, b, 40, 0.7); }
+    if (this.p) { const pp = this.p.lo + (this.p.poc + 0.5) * this.p.step; this.pocY = this.series.priceToCoordinate(pp); this.pocTxt = fmt(pp, prec); }
+  }
+  draw(target) {
+    const p = this.p; if (!p || !this.series) return;
+    target.useMediaCoordinateSpace(({ context: x, mediaSize: m }) => {
+      const maxW = Math.min(m.width * 0.28, 260);
+      for (let r = 0; r < p.vol.length; r++) {
+        const y1 = this.series.priceToCoordinate(p.lo + (r + 1) * p.step), y2 = this.series.priceToCoordinate(p.lo + r * p.step);
+        if (y1 == null || y2 == null) continue;
+        const w = maxW * p.vol[r] / p.max; if (w <= 0) continue;
+        x.fillStyle = r >= p.vaLo && r <= p.vaHi ? 'rgba(76,124,240,0.55)' : 'rgba(76,124,240,0.22)';
+        x.fillRect(m.width - w, Math.min(y1, y2) + 0.5, w, Math.max(1, Math.abs(y2 - y1) - 1));
+      }
+      if (this.pocY != null) { x.strokeStyle = 'rgba(201,212,255,0.75)'; x.setLineDash([2, 3]); x.lineWidth = 1; x.beginPath(); x.moveTo(0, Math.round(this.pocY) + 0.5); x.lineTo(m.width, Math.round(this.pocY) + 0.5); x.stroke(); x.setLineDash([]); }
+    });
+  }
+}
+
+// ---------- cruces del Squeeze en la línea de cero ----------
+class ZeroCrosses {
+  constructor() { this.view = { zOrder: () => 'top', renderer: () => ({ draw: t => this.draw(t) }) }; }
+  attached(p) { this.chart = p.chart; this.series = p.series; }
+  detached() { this.chart = null; }
+  updateAllViews() {}
+  paneViews() { return [this.view]; }
+  draw(target) {
+    if (!this.chart || !ind || !bars.length) return;
+    const ts = this.chart.timeScale(), r = ts.getVisibleLogicalRange(), y = this.series.priceToCoordinate(0);
+    if (!r || y == null) return;
+    const a = Math.max(0, Math.floor(r.from)), b = Math.min(bars.length - 1, Math.ceil(r.to));
+    const s = Math.max(1.5, Math.min(4, ts.options().barSpacing * 0.32));
+    target.useMediaCoordinateSpace(({ context: x }) => {
+      x.lineWidth = 1.5;
+      for (const st of ['off', 'none', 'on']) {
+        x.strokeStyle = DOT[st]; x.beginPath();
+        for (let i = a; i <= b; i++) {
+          if (ind.sq.state[i] !== st) continue;
+          const cx = ts.logicalToCoordinate(i); if (cx == null) continue;
+          x.moveTo(cx - s, y); x.lineTo(cx + s, y); x.moveTo(cx, y - s); x.lineTo(cx, y + s);
+        }
+        x.stroke();
+      }
+    });
+  }
+}
+
+// ---------- utilidades ----------
+function fmt(v, p) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('es-CL', { minimumFractionDigits: p, maximumFractionDigits: p }); }
+function fmtVol(v) { return v >= 1e9 ? fmt(v / 1e9, 2) + ' B' : v >= 1e6 ? fmt(v / 1e6, 2) + ' M' : v >= 1e3 ? fmt(v / 1e3, 2) + ' K' : fmt(v, 2); }
+function precisionFor(c) { return c >= 100 ? 2 : c >= 1 ? 4 : c >= 0.01 ? 5 : 8; }
+const TICK = {}; // decimales según el tick de Binance
+async function loadTicks(syms) {
+  const need = syms.filter(x => !(x in TICK)); if (!need.length) return;
+  for (const base of REST) {
+    try {
+      const r = await fetch(`${base}/api/v3/exchangeInfo?symbols=${encodeURIComponent(JSON.stringify(need))}`);
+      if (!r.ok) { if (r.status === 400 && need.length > 1) { await Promise.all(need.map(x => loadTicks([x]))); return; } continue; }
+      const j = await r.json();
+      for (const si of j.symbols || []) { const f = (si.filters || []).find(f => f.filterType === 'PRICE_FILTER'); if (f) { const t = f.tickSize.replace(/0+$/, ''); TICK[si.symbol] = t.includes('.') ? t.split('.')[1].length : 0; } }
+      return;
+    } catch (e) {}
+  }
+}
+const intraday = () => /[mh]$/.test(cfg.tf); // minutos y horas; 1D, 1S y 1M quedan en UTC
+const toTime = ms => intraday() ? Math.floor(ms / 1000) - new Date(ms).getTimezoneOffset() * 60 : Math.floor(ms / 1000);
+function setStatus(s, t) { $('status').dataset.s = s; $('stxt').textContent = t; }
+
+async function getKlines(sym, tf, endTime, limit = 1000) {
+  let lastErr;
+  for (const base of REST) {
+    try {
+      const r = await fetch(`${base}/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${tf}&limit=${limit}${endTime ? '&endTime=' + endTime : ''}`);
+      if (r.status === 400) throw Object.assign(new Error('par'), { bad: true });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      return j.map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
+    } catch (e) { lastErr = e; if (e.bad) break; }
+  }
+  throw lastErr;
+}
+function reindex() { bars.forEach(b => { b.time = toTime(b.t); }); byTime = new Map(bars.map((b, i) => [b.time, i])); }
+function calc() {
+  const h = bars.map(b => b.h), l = bars.map(b => b.l), c = bars.map(b => b.c);
+  ind = { e10: IND.ema(c, 10), e55: IND.ema(c, 55), e200: IND.ema(c, 200), sq: IND.squeeze(h, l, c), dm: IND.dmi(h, l, c, 14, 14) };
+}
+const sqzColor = i => { const v = ind.sq.val[i], p = ind.sq.val[i - 1] ?? 0; return v > 0 ? (v > p ? SQZ.up : SQZ.upw) : (v < p ? SQZ.dn : SQZ.dnw); };
+function pointsAt(i) {
+  const b = bars[i], t = b.time, line = (a) => a[i] == null ? { time: t } : { time: t, value: a[i] };
+  const out = { candle: { time: t, open: b.o, high: b.h, low: b.l, close: b.c } };
+  if (S.vol) out.vol = { time: t, value: b.v, color: b.c >= b.o ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.45)' };
+  if (S.e10) { out.e10 = line(ind.e10); out.e55 = line(ind.e55); out.e200 = line(ind.e200); }
+  if (S.sqz) { const v = ind.sq.val[i]; if (v == null) out.sqz = { time: t }; else { const k = sqzColor(i), f = fill(k, 0.8); out.sqz = { time: t, value: v, topLineColor: k, topFillColor1: f, topFillColor2: f, bottomLineColor: k, bottomFillColor1: f, bottomFillColor2: f }; } }
+  if (S.adx) out.adx = line(ind.dm.adx);
+  return out;
+}
+function setAll() {
+  calc();
+  const all = {}; for (const k in S) all[k] = [];
+  for (let i = 0; i < bars.length; i++) { const p = pointsAt(i); for (const k in p) all[k] && all[k].push(p[k]); }
+  for (const k in S) S[k].setData(all[k]);
+  vp && vp.touch();
+  legend(null);
+}
+function updateLast(n) { // n = cuántas velas finales refrescar
+  calc();
+  for (let i = Math.max(0, bars.length - n); i < bars.length; i++) { const p = pointsAt(i); for (const k in p) S[k] && S[k].update(p[k]); }
+  vp && vp.touch();
+  legend(lastHover);
+}
+
+// ---------- series y paneles ----------
+function build() {
+  if (!chart) return;
+  const vr = chart.timeScale().getVisibleLogicalRange();
+  for (const k in S) { try { chart.removeSeries(S[k]); } catch (e) {} }
+  S = {}; vp = null;
+  while (chart.panes().length > 1) chart.removePane(chart.panes().length - 1);
+  chart.applyOptions({ leftPriceScale: { visible: !!(cfg.adx && cfg.sqz), borderColor: '#232838' } });
+  const pf = { type: 'custom', minMove: 10 ** -prec, formatter: v => fmt(v, prec) };
+  S.candle = chart.addSeries(L.CandlestickSeries, { upColor: UP, downColor: DN, borderVisible: false, wickUpColor: UP, wickDownColor: DN, priceFormat: pf }, 0);
+  if (cfg.vp) { vp = new VolumeProfile(); S.candle.attachPrimitive(vp); }
+  if (cfg.vol) { S.vol = chart.addSeries(L.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 0); S.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } }); }
+  if (cfg.ema) {
+    S.e10 = chart.addSeries(L.LineSeries, { color: '#2962ff', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
+    S.e55 = chart.addSeries(L.LineSeries, { color: '#ff9800', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
+    S.e200 = chart.addSeries(L.LineSeries, { color: '#a8325e', lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
+  }
+  let p = 1; pane.sqz = pane.adx = -1;
+  if (cfg.sqz) {
+    S.sqz = chart.addSeries(L.BaselineSeries, { baseValue: { type: 'price', price: 0 }, lineWidth: 2, priceFormat: pf, lastValueVisible: true, priceLineVisible: false, crosshairMarkerVisible: false }, p);
+    S.sqz.attachPrimitive(new ZeroCrosses());
+    pane.sqz = p++;
+  }
+  if (cfg.adx) {
+    const f2 = { type: 'custom', minMove: 0.1, formatter: v => fmt(v, 1) };
+    const own = !S.sqz, ap = own ? p : pane.sqz; // encima del Squeeze, con escala a la izquierda
+    S.adx = chart.addSeries(L.LineSeries, { color: '#ffffff', lineWidth: 2, priceScaleId: own ? 'right' : 'left', priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: f2 }, ap);
+    if (!own) chart.priceScale('left', ap).applyOptions({ visible: true, borderColor: '#232838', scaleMargins: { top: 0.08, bottom: 0.08 } });
+    S.adx.createPriceLine({ price: 23, color: 'rgba(255,255,255,0.35)', lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: true, title: '' });
+    pane.adx = own ? p++ : -1;
+  }
+  const narrow = innerWidth < 600;
+  chart.panes().forEach((pn, i) => pn.setStretchFactor(i === 0 ? (narrow ? 1.9 : 3) : 1));
+  if (bars.length) { setAll(); if (vr) chart.timeScale().setVisibleLogicalRange(vr); }
+  requestAnimationFrame(place);
+}
+
+// ---------- leyendas ----------
+let lastHover = null;
+function legend(i) {
+  if (!bars.length || !ind) return;
+  if (i == null || i < 0 || i >= bars.length) i = bars.length - 1;
+  const b = bars[i], pc = i > 0 ? bars[i - 1].c : b.o, ch = (b.c - pc) / pc * 100, col = b.c >= b.o ? UP : DN;
+  const tfl = (TFS.concat(TFMIN).find(x => x[0] === cfg.tf) || [, cfg.tf])[1];
+  let h = `<strong>${cfg.symbol} · ${tfl}</strong><em>A <span style="color:${col}">${fmt(b.o, prec)}</span></em><em>Máx <span style="color:${col}">${fmt(b.h, prec)}</span></em><em>Mín <span style="color:${col}">${fmt(b.l, prec)}</span></em><em>C <span style="color:${col}">${fmt(b.c, prec)}</span></em><em style="color:${col}">${ch >= 0 ? '+' : ''}${fmt(ch, 2)}%</em>`;
+  const extra = [];
+  if (S.e10) extra.push(`<em>EMA 10 <span style="color:#5b8cff">${fmt(ind.e10[i], prec)}</span></em><em>55 <span style="color:#ffa726">${fmt(ind.e55[i], prec)}</span></em><em>200 <span style="color:#d0527f">${fmt(ind.e200[i], prec)}</span></em>`);
+  if (S.vol) extra.push(`<em>Vol ${fmtVol(b.v)}</em>`);
+  $('lg0').innerHTML = h + (extra.length ? '<br>' + extra.join('') : '');
+  let adxTxt = '';
+  if (S.adx) { const a = ind.dm.adx[i], t = a == null ? '' : a >= 23 ? 'con tendencia' : 'sin tendencia clara'; adxTxt = `<strong>ADX</strong><em>14 · 23</em><em><span style="color:#fff">${fmt(a, 1)}</span> ${t}</em>`; }
+  if (S.sqz) {
+    const v = ind.sq.val[i], s = ind.sq.state[i];
+    const st = s === 'on' ? 'squeeze activo' : s === 'off' ? 'liberado' : s === 'none' ? 'sin squeeze' : '–';
+    $('lg1').innerHTML = `<strong>SQZMOM_LB</strong><em>20 2 20 1,5</em><em><span style="color:${v == null ? '#8a8f9c' : sqzColor(i)}">${fmt(v, prec)}</span></em><em><span style="color:${s ? (s === 'on' ? '#cfd3dc' : DOT[s]) : '#8a8f9c'}">+</span> ${st}</em>` + (S.adx && pane.adx < 0 ? '<br>' + adxTxt : '');
+  } else $('lg1').innerHTML = '';
+  $('lg2').innerHTML = pane.adx >= 0 ? adxTxt : '';
+}
+function place() {
+  if (!chart || !chart.panes) return;
+  const top0 = $('wrap').getBoundingClientRect().top, panes = chart.panes();
+  const at = idx => { const e = idx >= 0 && panes[idx] && panes[idx].getHTMLElement(); return e ? e.getBoundingClientRect().top - top0 + 4 : null; };
+  let lw = 0; try { lw = chart.priceScale('left', 0).width(); } catch (e) {}
+  [['lg0', 0], ['lg1', pane.sqz], ['lg2', pane.adx]].forEach(([id, idx]) => { const y = at(idx); const e = $(id); e.style.display = y == null ? 'none' : 'block'; if (y != null) { e.style.top = y + 'px'; e.style.left = (lw + 8) + 'px'; e.style.maxWidth = `calc(100% - ${lw + 96}px)`; } });
+}
+
+// ---------- carga de datos ----------
+async function load() {
+  if (!chart) return;
+  const my = ++loadId; closeWS(); noMore = false; bars = []; ind = null;
+  msg.style.display = 'none'; setStatus('load', 'Cargando…');
+  try {
+    const got = await getKlines(cfg.symbol, cfg.tf);
+    if (my !== loadId) return;
+    if (!got.length) throw Object.assign(new Error('vacío'), { bad: true });
+    await loadTicks([cfg.symbol]).catch(() => {}); if (my !== loadId) return;
+    bars = got; prec = TICK[cfg.symbol] ?? precisionFor(bars[bars.length - 1].c); reindex();
+    setStatus('retry', 'Conectando al tiempo real…');
+    build();
+    chart.timeScale().setVisibleLogicalRange({ from: bars.length - 160, to: bars.length + 10 });
+    openWS();
+  } catch (e) {
+    if (my !== loadId) return;
+    msg.style.display = 'flex';
+    msg.textContent = e.bad ? `No encontré el par ${cfg.symbol} en Binance. Prueba con algo como BTCUSDT, ETHUSDT o ETHBTC.` : 'No pude descargar los precios. No necesitas cuenta ni iniciar sesión: el gráfico lee los precios públicos. Si lo abriste dentro de la app de Claude o en una vista previa, esas vistas bloquean internet: descárgalo y ábrelo con Chrome. Si ya estás en Chrome, revisa tu conexión y recarga.';
+    setStatus('error', 'Sin datos');
+  }
+}
+async function loadOlder() {
+  if (loadingOld || noMore || !bars.length) return;
+  loadingOld = true; const my = loadId;
+  try {
+    const old = await getKlines(cfg.symbol, cfg.tf, bars[0].t - 1);
+    if (my !== loadId) return;
+    const fresh = old.filter(b => b.t < bars[0].t);
+    if (!fresh.length) { noMore = true; return; }
+    const vr = chart.timeScale().getVisibleLogicalRange();
+    bars = fresh.concat(bars); reindex(); setAll();
+    if (vr) chart.timeScale().setVisibleLogicalRange({ from: vr.from + fresh.length, to: vr.to + fresh.length });
+  } catch (e) {} finally { loadingOld = false; }
+}
+async function refreshRecent() { // tras una reconexión, rellena velas perdidas
+  try {
+    const rec = await getKlines(cfg.symbol, cfg.tf, null, 500);
+    const first = rec.length ? rec[0].t : Infinity;
+    bars = bars.filter(b => b.t < first).concat(rec); reindex(); setAll();
+  } catch (e) {}
+}
+
+// ---------- tiempo real ----------
+let ws = null, wsTry = 0, wsTimer = null, wsOpened = false, pend = 0, tickTimer = null;
+function openWS() {
+  closeWS();
+  const url = WSS[wsTry % WSS.length] + cfg.symbol.toLowerCase() + '@kline_' + cfg.tf;
+  let w; try { w = new WebSocket(url); } catch (e) { return retry(); }
+  ws = w;
+  w.onopen = () => { if (w !== ws) return; if (wsOpened) refreshRecent(); wsOpened = true; wsTry = 0; setStatus('live', 'En vivo'); };
+  w.onmessage = ev => { if (w !== ws) return; let k; try { k = JSON.parse(ev.data).k; } catch (e) { return; } if (k) tick({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v }); };
+  w.onclose = () => { if (w !== ws) return; retry(); };
+  w.onerror = () => { try { w.close(); } catch (e) {} };
+}
+function retry() { ws = null; wsTry++; setStatus('retry', 'Reconectando…'); wsTimer = setTimeout(openWS, Math.min(30000, 1000 * 2 ** Math.min(wsTry, 5))); }
+function closeWS() { clearTimeout(wsTimer); wsOpened = false; if (ws) { const w = ws; ws = null; try { w.close(); } catch (e) {} } }
+function tick(b) {
+  if (!bars.length) return;
+  const last = bars[bars.length - 1];
+  if (b.t === last.t) Object.assign(last, b);
+  else if (b.t > last.t) { b.time = toTime(b.t); bars.push(b); byTime.set(b.time, bars.length - 1); pend = Math.max(pend, 2); }
+  else return;
+  pend = Math.max(pend, 1);
+  if (!tickTimer) tickTimer = setTimeout(() => { tickTimer = null; const n = pend; pend = 0; updateLast(n); }, 300);
+}
+
+// ---------- controles ----------
+$('tfs').innerHTML = `<select id="tfmin" aria-label="Minutos"><option value="">min</option>${TFMIN.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>` + TFS.map(([v, t]) => `<button type="button" data-tf="${v}">${t}</button>`).join('');
+const tfmin = $('tfmin');
+function showTf() {
+  $('tfs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.tf === cfg.tf));
+  const isMin = TFMIN.some(x => x[0] === cfg.tf); tfmin.value = isMin ? cfg.tf : ''; tfmin.classList.toggle('on', isMin);
+}
+function setTf(v) { if (!v || v === cfg.tf) return showTf(); cfg.tf = v; save(); showTf(); load(); }
+$('tfs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTf(b.dataset.tf); });
+tfmin.addEventListener('change', () => setTf(tfmin.value));
+showTf();
+const sym = $('symbol'); sym.value = cfg.symbol;
+const setSym = () => { const v = sym.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); sym.value = v; if (!v || v === cfg.symbol) return; cfg.symbol = v; save(); load(); markCur(); };
+function openSymbol(v) { if (v === cfg.symbol) return; cfg.symbol = v; sym.value = v; save(); load(); markCur(); if (innerWidth <= 760) setWl(false); }
+sym.addEventListener('change', setSym);
+sym.addEventListener('keydown', e => { if (e.key === 'Enter') { sym.blur(); setSym(); } });
+[['t-ema', 'ema'], ['t-vp', 'vp'], ['t-vol', 'vol'], ['t-sqz', 'sqz'], ['t-adx', 'adx']].forEach(([id, k]) => {
+  const c = $(id); c.checked = !!cfg[k];
+  c.addEventListener('change', () => { cfg[k] = c.checked; save(); build(); legend(lastHover); });
+});
+$('now').addEventListener('click', () => chart && chart.timeScale().scrollToRealTime());
+
+// ---------- lista de seguimiento ----------
+const SPECIAL = { BTCUSD: 'Coinbase', 'BTC.D': 'CoinGecko · 24 h', TOTAL: 'CoinGecko · 24 h', TOTAL2: 'CoinGecko · 24 h' };
+const isBin = id => !(id in SPECIAL);
+cfg.wl = Array.isArray(cfg.wl) ? cfg.wl.filter(x => typeof x === 'string' && /^[A-Z0-9.]{2,20}$/.test(x) && x !== 'NVDA') : DEF_WL.slice();
+delete cfg.fh; save(); // NVDA se quitó de la lista
+const Q = {}; // id -> { price, open, open24, kind, bad }
+let btc24 = null, cg = null, wlWs = null, wlTry = 0, wlTimer = null, wlDirty = false, dayKey = '', cbWs = null, cbTry = 0;
+const wl = $('wl'), wlbtn = $('wlbtn'), wlb = $('wlb');
+const utcDay = () => new Date().toISOString().slice(0, 10);
+function fmtCap(v) { const a = Math.abs(v); return a >= 1e12 ? fmt(v / 1e12, 2) + ' T' : a >= 1e9 ? fmt(v / 1e9, 2) + ' B' : fmt(v / 1e6, 2) + ' M'; }
+function renderWl() {
+  wlb.innerHTML = cfg.wl.map(id => `<tr data-id="${id}" class="${isBin(id) ? 'go' : ''}"${isBin(id) ? '' : ' title="Solo cotización"'}><td>${id}<small>${SPECIAL[id] || 'Binance'}</small></td><td>–</td><td>–</td><td>–</td><td class="x"><button type="button" aria-label="Quitar ${id}">×</button></td></tr>`).join('');
+  markCur(); paintWl();
+}
+function markCur() { for (const tr of wlb.children) tr.classList.toggle('cur', tr.dataset.id === cfg.symbol); }
+function schedulePaint() { if (!wlDirty) { wlDirty = true; setTimeout(paintWl, 600); } }
+function paintWl() {
+  wlDirty = false;
+  for (const tr of wlb.children) {
+    const id = tr.dataset.id, q = Q[id], [, p, c, pc] = tr.children;
+    if (!q || q.price == null) {
+      p.textContent = q && q.bad ? (q.bad === true ? 'no disponible' : q.bad) : '–';
+      c.textContent = pc.textContent = ''; continue;
+    }
+    const dec = q.kind === 'pct' ? 2 : TICK[id] ?? precisionFor(q.price), open = q.open ?? q.open24;
+    p.textContent = q.kind === 'cap' ? fmtCap(q.price) : fmt(q.price, dec);
+    if (!open) { c.textContent = pc.textContent = '–'; c.className = pc.className = ''; continue; }
+    const ch = q.price - open, sg = ch >= 0 ? '+' : '';
+    c.textContent = sg + (q.kind === 'cap' ? fmtCap(ch) : fmt(ch, dec));
+    pc.textContent = sg + fmt(ch / open * 100, 2) + '%';
+    c.className = pc.className = ch >= 0 ? 'u' : 'd';
+  }
+}
+async function wlDay() { // apertura del día UTC de cada par de Binance
+  const syms = cfg.wl.filter(isBin); if (!syms.length) return;
+  loadTicks(syms).then(schedulePaint, () => {});
+  const ask = async list => {
+    for (const base of REST) {
+      try { const r = await fetch(`${base}/api/v3/ticker/tradingDay?symbols=${encodeURIComponent(JSON.stringify(list))}`); if (r.status === 400) return 'bad'; if (r.ok) return await r.json(); } catch (e) {}
+    }
+    return null;
+  };
+  let res = await ask(syms);
+  if (res === 'bad') { res = []; await Promise.all(syms.map(async x => { const y = await ask([x]); if (y === 'bad') Q[x] = { bad: true }; else if (Array.isArray(y)) res.push(...y); })); }
+  if (Array.isArray(res)) for (const t of res) { const q = Q[t.symbol] && !Q[t.symbol].bad ? Q[t.symbol] : (Q[t.symbol] = { kind: 'price' }); q.open = +t.openPrice; if (q.price == null) q.price = +t.lastPrice; }
+  dayKey = utcDay(); schedulePaint();
+}
+function wlOpenWs() {
+  clearTimeout(wlTimer); if (wlWs) { const w = wlWs; wlWs = null; try { w.close(); } catch (e) {} }
+  const syms = [...new Set(cfg.wl.filter(isBin).concat('BTCUSDT'))];
+  const bases = ['wss://stream.binance.com:9443/stream?streams=', 'wss://data-stream.binance.vision/stream?streams='];
+  let w; try { w = new WebSocket(bases[wlTry % 2] + syms.map(x => x.toLowerCase() + '@miniTicker').join('/')); } catch (e) { return wlRetry(); }
+  wlWs = w;
+  w.onopen = () => { if (w === wlWs) { if (wlTry) wlDay(); wlTry = 0; } };
+  w.onmessage = ev => {
+    if (w !== wlWs) return; let d; try { d = JSON.parse(ev.data).data; } catch (e) { return; } if (!d || !d.s) return;
+    const q = Q[d.s] && !Q[d.s].bad ? Q[d.s] : (Q[d.s] = { kind: 'price' }); q.price = +d.c; q.open24 = +d.o;
+    if (d.s === 'BTCUSDT') { btc24 = +d.c / +d.o - 1; cgDerive(); }
+    schedulePaint();
+  };
+  w.onclose = () => { if (w === wlWs) wlRetry(); };
+  w.onerror = () => { try { w.close(); } catch (e) {} };
+}
+function wlRetry() { wlWs = null; wlTry++; wlTimer = setTimeout(wlOpenWs, Math.min(30000, 1000 * 2 ** Math.min(wlTry, 5))); }
+function cbOpen() { // BTCUSD en vivo desde Coinbase
+  if (!cfg.wl.includes('BTCUSD') || cbWs) return;
+  let w; try { w = new WebSocket('wss://ws-feed.exchange.coinbase.com'); } catch (e) { return; }
+  cbWs = w;
+  w.onopen = () => { cbTry = 0; w.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['ticker'] })); };
+  w.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.type !== 'ticker') return; const q = Q.BTCUSD || (Q.BTCUSD = { kind: 'price' }); q.price = +m.price; q.open24 = +m.open_24h; schedulePaint(); };
+  w.onclose = () => { if (w !== cbWs) return; cbWs = null; cbTry++; setTimeout(cbOpen, Math.min(30000, 2000 * cbTry)); };
+  w.onerror = () => { try { w.close(); } catch (e) {} };
+}
+async function cbDay() {
+  if (!cfg.wl.includes('BTCUSD')) return;
+  TICK.BTCUSD = 2;
+  try {
+    const r = await fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400'); if (!r.ok) return;
+    const a = await r.json(), q = Q.BTCUSD || (Q.BTCUSD = { kind: 'price' }), today = Math.floor(Date.now() / 86400000) * 86400;
+    const row = a.find(x => x[0] === today); if (row) q.open = row[3]; if (q.price == null && a[0]) q.price = a[0][4];
+    schedulePaint();
+  } catch (e) {}
+}
+function cgDerive() { // BTC.D, TOTAL y TOTAL2 con su cambio en 24 h
+  if (!cg) return;
+  const { T, dom, t24 } = cg, B = T * dom, Tp = T / (1 + t24), Bp = btc24 == null ? null : B / (1 + btc24);
+  Q.TOTAL = { kind: 'cap', price: T, open: Tp };
+  Q['BTC.D'] = { kind: 'pct', price: dom * 100, open: Bp == null ? null : Bp / Tp * 100 };
+  Q.TOTAL2 = { kind: 'cap', price: T - B, open: Bp == null ? null : Tp - Bp };
+}
+async function cgGlobal() {
+  if (!cfg.wl.some(x => x === 'BTC.D' || x === 'TOTAL' || x === 'TOTAL2')) return;
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/global'); if (!r.ok) return;
+    const d = (await r.json()).data;
+    cg = { T: d.total_market_cap.usd, dom: d.market_cap_percentage.btc / 100, t24: d.market_cap_change_percentage_24h_usd / 100 };
+    cgDerive(); schedulePaint();
+  } catch (e) {}
+}
+function wlRestart() { wlOpenWs(); wlDay(); cbDay(); cbOpen(); cgGlobal(); }
+function setWl(open) { cfg.wlOpen = open; save(); wl.classList.toggle('open', open); wlbtn.setAttribute('aria-pressed', open); requestAnimationFrame(place); }
+wlbtn.addEventListener('click', () => setWl(!wl.classList.contains('open')));
+$('wlclose').addEventListener('click', () => setWl(false));
+wlb.addEventListener('click', e => {
+  const tr = e.target.closest('tr'); if (!tr) return; const id = tr.dataset.id;
+  if (e.target.closest('td.x')) { cfg.wl = cfg.wl.filter(x => x !== id); save(); renderWl(); return; }
+  if (isBin(id)) openSymbol(id);
+});
+$('wladd').addEventListener('submit', e => {
+  e.preventDefault(); const inp = $('wlnew'), v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); inp.value = '';
+  if (!v || cfg.wl.includes(v)) return; cfg.wl.push(v); save(); renderWl(); wlRestart();
+});
+wl.classList.toggle('open', !!cfg.wlOpen); wlbtn.setAttribute('aria-pressed', !!cfg.wlOpen);
+renderWl(); wlRestart();
+setInterval(() => { if (utcDay() !== dayKey) { wlDay(); cbDay(); } }, 60000);
+setInterval(wlDay, 10 * 60000);
+setInterval(cgGlobal, 90000);
+
+if (chart) {
+  chart.subscribeCrosshairMove(p => { lastHover = p && p.time != null ? byTime.get(p.time) ?? null : null; legend(lastHover); place(); });
+  chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 40) loadOlder(); });
+  new ResizeObserver(() => requestAnimationFrame(place)).observe($('wrap'));
+  load();
+}
+}
+</script>
+</body>
+</html>
