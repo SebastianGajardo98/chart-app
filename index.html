@@ -21,7 +21,8 @@ button,input,select{font:inherit;color:inherit}
 <body>
 
 <style>
-#bar{position:relative;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+/* fija, opaca y a todo el ancho: si no, iOS 26+ difumina la parte de arriba en la app instalada */
+#bar{position:sticky;top:0;flex:none;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
 #symbol{width:118px;height:36px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;font-size:16px}
 #symbol:focus-visible,#bar button:focus-visible,.chip input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
 .grp{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px}
