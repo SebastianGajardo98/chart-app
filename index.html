@@ -78,7 +78,9 @@ button,input,select{font:inherit;color:inherit}
     <label class="chip"><input type="checkbox" id="t-vol"><span><i style="color:#787b86"></i>Volumen</span></label>
     <label class="chip"><input type="checkbox" id="t-sqz"><span><i style="color:#00e676"></i>Squeeze</span></label>
     <label class="chip"><input type="checkbox" id="t-adx"><span><i style="color:#e0e3eb"></i>ADX</span></label>
+    <label class="chip"><input type="checkbox" id="t-al"><span><i style="color:#ff5c8a"></i>Divergencias y alarma</span></label>
   </div>
+  <button id="albtn" type="button" data-l="0" aria-expanded="false" aria-controls="al" aria-label="Alarma de venta" title="Alarma de venta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></svg><span>Alarma</span></button>
   <button id="wlbtn" type="button" aria-pressed="false" aria-controls="wl">Lista</button>
   <span id="status" data-s="load"><b></b><span id="stxt">Cargando…</span></span>
 </header>
@@ -96,7 +98,48 @@ button,input,select{font:inherit;color:inherit}
 #now:focus-visible{outline:2px solid var(--acc)}
 #msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute);z-index:4;background:var(--bg)}
 </style>
+<style>
+#albtn{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+#albtn[aria-expanded=true]{border-color:var(--acc);color:#fff}
+#albtn svg{width:16px;height:16px;flex:none}
+#albtn[data-l="1"]{color:#ffca28}#albtn[data-l="2"]{color:#fff;background:#b3261e;border-color:#ef5350}
+#al{position:absolute;top:0;right:0;z-index:9;width:400px;max-width:100%;max-height:100%;overflow:auto;display:none;padding:12px;background:var(--panel);border:1px solid var(--line);border-top:0;box-shadow:0 8px 16px rgba(0,0,0,.4);font-size:13px}
+#al.open{display:block}
+#al h2{margin:0;font-size:14px;flex:1}
+.alh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.alh button,#alsnd{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;font-size:13px}
+#al button:focus-visible,#albtn:focus-visible,#toast button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#al table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#al th,#al td{padding:6px 4px;border-bottom:1px solid #1f2433;text-align:center;font-weight:400}
+#al thead th{color:var(--mute);font-size:12px}
+#al th:first-child{text-align:left}
+#alb tbody tr:first-child td{font-weight:700;font-size:14px}
+#al .y{color:#ffca28;font-weight:700}#al .n{color:#5a6072}
+#al .l2{color:#ff7b74}#al .l1{color:#ffca28}#al .l0{color:var(--up)}
+#al p{margin:10px 0 0;color:var(--mute);font-size:12px}
+#al p b{color:var(--ink)}
+#al details{margin-top:10px}#al summary{cursor:pointer}
+#alsnd{margin-top:10px}
+#toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:12;display:none;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 20px);padding:10px 12px;border-radius:8px;background:#b3261e;color:#fff;font-weight:600;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+#toast.open{display:flex}
+#toast button{height:32px;padding:0 10px;border:1px solid rgba(255,255,255,.5);border-radius:6px;background:none;cursor:pointer}
+@media (max-width:600px){#albtn{height:34px;padding:0 9px}#albtn span{display:none}#al{width:100%}}
+</style>
 <div id="body">
+<section id="al" aria-label="Alarma de venta">
+  <div class="alh"><h2 id="alt">Alarma de venta</h2><button id="alclose" type="button">Cerrar</button></div>
+  <div id="alb">Cargando…</div>
+  <button id="alsnd" type="button" aria-pressed="false">Activar sonido y avisos</button>
+  <p>Avisa con 4 señales o más, solo con velas cerradas, para el par abierto y mientras la página esté abierta.</p>
+  <details><summary>Cómo le fue en el pasado</summary>
+    <table><thead><tr><th>2020–2026</th><th>Alarmas</th><th>Bajó primero</th><th>Sin alarma</th></tr></thead><tbody id="alhist"></tbody></table>
+    <p>BTC, ETH, BNB y SOL, 2020–2026. «Bajó primero»: el precio cayó 2 ATR antes de subir 2 ATR. «Sin alarma»: lo mismo en cualquier vela con una subida reciente. <b>En 1h, 4h y 1D no acertó más que el azar.</b> En 1S fue mejor, pero son pocos casos: la diferencia puede ser azar.</p>
+  </details>
+  <details><summary>Qué mira cada señal</summary>
+    <p><b>Divergencia:</b> máximo más alto en el precio y más bajo en el Squeeze; se confirma 3 velas después y vale 12 velas, o hasta que el cierre supere ese máximo. <b>Squeeze baja:</b> dos caídas seguidas viniendo de positivo. <b>ADX baja:</b> cae tras haber pasado de 23. <b>Bajo EMA 10:</b> cerró debajo tras haber estado encima. <b>Mayor en contra:</b> el Squeeze de la temporalidad superior viene bajando. <b>Estirado:</b> en las últimas 10 velas estuvo a 2 ATR o más sobre la EMA 10. Todo cuenta solo si el Squeeze fue positivo en las últimas 6 velas. Es una lectura de indicadores, no una recomendación.</p>
+  </details>
+</section>
+<div id="toast" role="alert"><span id="toasttx"></span><button id="toastx" type="button">Cerrar</button></div>
 <main id="wrap">
   <div id="chart"></div>
   <div class="lg" id="lg0"></div>
@@ -235,7 +278,61 @@ const IND = (() => {
     }
     return { lo, step, vol, poc, vaLo, vaHi, max: vol[poc] };
   }
-  return { sma, ema, rma, stdev, highest, lowest, linreg, trueRange, squeeze, dmi, profile };
+  // Divergencias precio / momentum: compara cada máximo (o mínimo) con el anterior; se confirma K velas después
+  function divergences(h, l, val, K = 3, minGap = 5, maxGap = 60) {
+    const out = [], n = h.length;
+    for (const [side, p, sg] of [['bear', h, 1], ['bull', l, -1]]) {
+      let prev = null;
+      for (let j = K; j + K < n; j++) {
+        let ok = true;
+        for (let x = j - K; x <= j + K && ok; x++) if (x < j ? sg * p[x] >= sg * p[j] : sg * p[x] > sg * p[j]) ok = false;
+        if (!ok) continue;
+        let v = N; for (let x = j - K; x <= j + K; x++) if (val[x] != null && (v == null || sg * val[x] > sg * v)) v = val[x];
+        const cur = { j, p: p[j], v };
+        if (prev && v != null && prev.v != null && j - prev.j >= minGap && j - prev.j <= maxGap && sg * cur.p > sg * prev.p && sg * v < sg * prev.v && sg * v > 0)
+          out.push({ side, a: prev.j, b: j, conf: j + K, pa: prev.p, pb: cur.p, va: prev.v, vb: v });
+        prev = cur;
+      }
+    }
+    return out;
+  }
+  const TFLEN = { m: 60e3, h: 3600e3, d: 86400e3, w: 7 * 86400e3 };
+  function closeOf(tf, t) { // hora de cierre de la vela que abre en t
+    if (tf === '1M') { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); }
+    return t + parseInt(tf, 10) * TFLEN[tf.slice(-1)];
+  }
+  const HIGHER = { '1h': '4h', '4h': '1d', '1d': '1w', '1w': '1M' };
+  // Para cada vela: ¿el momentum de la temporalidad mayor venía bajando en su última vela ya cerrada?
+  function higherFalling(tf, bars, htf, hb) {
+    const v = squeeze(hb.map(b => b.h), hb.map(b => b.l), hb.map(b => b.c)).val; let k = -1;
+    return bars.map(b => { const T = closeOf(tf, b.t); while (k + 1 < hb.length && closeOf(htf, hb[k + 1].t) <= T) k++; return k < 1 || v[k] == null || v[k - 1] == null ? N : v[k] < v[k - 1]; });
+  }
+  // Alarma de venta: seis señales, solo con velas cerradas. Suena al llegar a ALARM_MIN
+  const ALARM_MIN = 4;
+  function sellAlarm(bars, hf) {
+    const h = bars.map(b => b.h), l = bars.map(b => b.l), c = bars.map(b => b.c), n = c.length;
+    const val = squeeze(h, l, c).val, adx = dmi(h, l, c).adx, e10 = ema(c, 10), atr = rma(trueRange(h, l, c), 14);
+    const divs = divergences(h, l, val), act = new Array(n).fill(false);
+    for (const d of divs) if (d.side === 'bear') for (let i = d.conf; i < n && i < d.conf + 12 && c[i] <= d.pb; i++) act[i] = true;
+    const any = (i, k, f) => { for (let x = Math.max(0, i - k + 1); x <= i; x++) if (f(x)) return true; return false; };
+    const score = new Array(n).fill(N), flags = new Array(n).fill(N), gate = new Array(n).fill(false), fire = []; let last = -99;
+    for (let i = 10; i < n; i++) {
+      if (val[i - 9] == null || adx[i - 9] == null || atr[i - 9] == null) continue;
+      const f = {
+        div: act[i],
+        mom: val[i] < val[i - 1] && val[i - 1] < val[i - 2] && val[i - 2] > 0,
+        adx: adx[i] < adx[i - 1] && any(i, 10, x => adx[x] >= 23) && any(i, 3, x => val[x] > 0),
+        ema: c[i] < e10[i] && any(i, 6, x => c[x] > e10[x]),
+        htf: hf[i] === true,
+        ext: any(i, 10, x => h[x] - e10[x] >= 2 * atr[x]),
+      };
+      gate[i] = any(i, 6, x => val[x] > 0); // tiene que haber una subida que vender
+      flags[i] = f; score[i] = gate[i] ? Object.values(f).filter(Boolean).length : 0;
+      if (score[i] >= ALARM_MIN && !(score[i - 1] >= ALARM_MIN) && i - last > 6) { fire.push(i); last = i; }
+    }
+    return { score, flags, gate, fire, divs };
+  }
+  return { sma, ema, rma, stdev, highest, lowest, linreg, trueRange, squeeze, dmi, profile, divergences, closeOf, HIGHER, higherFalling, sellAlarm, ALARM_MIN };
 })();
 // ==FIN==
 
@@ -252,7 +349,7 @@ const DOT = { on: '#000000', off: '#808080', none: '#2962ff' };
 const fill = (c, a) => 'rgba(' + parseInt(c.slice(1, 3), 16) + ',' + parseInt(c.slice(3, 5), 16) + ',' + parseInt(c.slice(5, 7), 16) + ',' + a + ')';
 const KEY = 'mi-grafico-cripto-v1';
 const DEF_WL = ['RAYUSDT', 'BNBUSDT', 'NEOUSDT', 'BTCUSDT', 'BTCUSD', 'ETHUSDT', 'BTC.D', 'TOTAL', 'DOTUSDT', 'TOTAL2', 'PAXGUSDT', 'ADAUSDT', 'XRPUSDT'];
-const cfg = { symbol: 'BTCUSDT', tf: '4h', ema: true, vp: true, vol: false, sqz: true, adx: true, wl: DEF_WL.slice(), wlOpen: innerWidth > 760 };
+const cfg = { symbol: 'BTCUSDT', tf: '4h', ema: true, vp: true, vol: false, sqz: true, adx: true, al: true, alSound: false, wl: DEF_WL.slice(), wlOpen: innerWidth > 760 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} };
 
@@ -363,6 +460,113 @@ class ZeroCrosses {
   }
 }
 
+// ---------- alarma de venta y divergencias ----------
+const AL_TFS = ['1h', '4h', '1d', '1w'], AL_NAME = { '1h': '1h', '4h': '4h', '1d': '1D', '1w': '1S' };
+const AL_SIG = [['div', 'Divergencia'], ['mom', 'Squeeze baja'], ['adx', 'ADX baja'], ['ema', 'Bajo EMA 10'], ['htf', 'Mayor en contra'], ['ext', 'Estirado']];
+const AL_HIST = { '1h': ['4.366', '50%', '50%'], '4h': ['1.109', '48%', '49%'], '1d': ['191', '41%', '43%'], '1w': ['29', '57%', '41%'] };
+const AL = { sym: '', d: {}, res: {}, id: 0, busy: false };
+let CA = null, caKey = '', marks = null; // alarma y divergencias del gráfico abierto
+const alLevel = n => n >= IND.ALARM_MIN ? 2 : n === IND.ALARM_MIN - 1 ? 1 : 0;
+function chartAlarm() { // solo velas cerradas: la última siempre está en curso
+  const H = IND.HIGHER[cfg.tf], hb = H && AL.sym === cfg.symbol && AL.d[H] ? AL.d[H].bars : null;
+  const key = !cfg.al || bars.length < 60 ? '' : [cfg.symbol, cfg.tf, bars[0].t, bars.length, hb ? hb[hb.length - 1].t : 0].join('|');
+  if (key === caKey) return; caKey = key;
+  if (!key) CA = null;
+  else {
+    const cb = bars.slice(0, -1), hf = hb ? IND.higherFalling(cfg.tf, cb, H, hb) : cb.map(() => null), r = IND.sellAlarm(cb, hf);
+    CA = { divs: r.divs, fire: r.fire.filter(i => hf[i] != null) };
+  }
+  if (marks) marks.setMarkers(CA ? CA.fire.map(i => ({ time: bars[i].time, position: 'aboveBar', shape: 'arrowDown', color: '#ffca28', text: 'V' })) : []);
+}
+class DivLines {
+  constructor(a, b) { this.k = [a, b]; this.view = { zOrder: () => 'top', renderer: () => ({ draw: t => this.draw(t) }) }; }
+  attached(p) { this.chart = p.chart; this.series = p.series; }
+  detached() { this.chart = null; }
+  updateAllViews() {}
+  paneViews() { return [this.view]; }
+  draw(target) {
+    if (!this.chart || !CA || !bars.length) return;
+    const ts = this.chart.timeScale(), r = ts.getVisibleLogicalRange(); if (!r) return;
+    target.useMediaCoordinateSpace(({ context: x }) => {
+      x.lineWidth = 2;
+      for (const d of CA.divs) {
+        if (d.b < r.from || d.a > r.to) continue;
+        const x1 = ts.logicalToCoordinate(d.a), x2 = ts.logicalToCoordinate(d.b), y1 = this.series.priceToCoordinate(d[this.k[0]]), y2 = this.series.priceToCoordinate(d[this.k[1]]);
+        if (x1 == null || x2 == null || y1 == null || y2 == null) continue;
+        x.strokeStyle = d.side === 'bear' ? '#ff5c8a' : '#4dd0e1'; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+      }
+    });
+  }
+}
+async function alRefresh() { // pide datos solo cuando cierra una vela
+  if (AL.busy && AL.sym === cfg.symbol) return;
+  if (AL.sym !== cfg.symbol) { AL.sym = cfg.symbol; AL.d = {}; AL.res = {}; AL.id++; alPaint(); }
+  const my = AL.id, sym = AL.sym, due = AL_TFS.concat('1M').filter(tf => !AL.d[tf] || Date.now() >= AL.d[tf].next);
+  if (!due.length) return;
+  AL.busy = true;
+  await Promise.all(due.map(async tf => {
+    try {
+      const k = await getKlines(sym, tf); if (my !== AL.id || k.length < 2) return;
+      AL.d[tf] = { bars: k.slice(0, -1), next: Math.max(IND.closeOf(tf, k[k.length - 1].t) + 3000, Date.now() + 10000) };
+    } catch (e) { if (my === AL.id && AL.d[tf]) AL.d[tf].next = Date.now() + 30000; }
+  }));
+  if (my !== AL.id) return;
+  AL.busy = false;
+  for (const tf of AL_TFS) {
+    const a = AL.d[tf], H = IND.HIGHER[tf], b = AL.d[H]; if (!a || !b) continue;
+    const r = IND.sellAlarm(a.bars, IND.higherFalling(tf, a.bars, H, b.bars)), n = a.bars.length - 1, f = r.fire[r.fire.length - 1];
+    AL.res[tf] = { score: r.score[n], flags: r.flags[n], fired: f == null ? null : { t: IND.closeOf(tf, a.bars[f].t), c: a.bars[f].c, ago: n - f } };
+  }
+  alPaint(); alRing();
+  chartAlarm(); if (S.candle && bars.length) S.candle.applyOptions({}); // redibuja las líneas
+}
+const alDate = t => new Date(t).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+function alPaint() {
+  $('alt').textContent = 'Alarma de venta · ' + cfg.symbol;
+  const R = AL_TFS.map(tf => AL.res[tf]), ok = R.filter(r => r && r.score != null);
+  $('albtn').dataset.l = ok.length ? Math.max(...ok.map(r => alLevel(r.score))) : 0;
+  if (!ok.length) { $('alb').textContent = 'Cargando…'; return; }
+  const cell = f => R.map(r => r && r.score != null ? f(r) : '<td class="n">–</td>').join('');
+  $('alb').innerHTML = `<table><thead><tr><th>Señal</th>${AL_TFS.map(t => `<th>${AL_NAME[t]}</th>`).join('')}</tr></thead><tbody>
+    <tr><th>Total de 6</th>${cell(r => `<td class="l${alLevel(r.score)}">${r.score}</td>`)}</tr>
+    <tr><th>Estado</th>${cell(r => { const l = alLevel(r.score); return `<td class="l${l}">${['Calma', 'Atención', 'Alarma'][l]}</td>`; })}</tr>
+    ${AL_SIG.map(([k, t]) => `<tr><th>${t}</th>${cell(r => r.flags[k] ? '<td class="y">Sí</td>' : '<td class="n">No</td>')}</tr>`).join('')}
+    </tbody></table><p>Última alarma: ${AL_TFS.map((t, i) => R[i] && R[i].fired ? `<b>${AL_NAME[t]}</b> ${alDate(R[i].fired.t)} a ${fmt(R[i].fired.c, TICK[cfg.symbol] ?? precisionFor(R[i].fired.c))}` : null).filter(Boolean).join(' · ') || 'ninguna en el tramo cargado'}</p>`;
+}
+$('alhist').innerHTML = AL_TFS.map(t => `<tr><th>${AL_NAME[t]}</th>${AL_HIST[t].map(x => `<td>${x}</td>`).join('')}</tr>`).join('');
+let actx = null;
+function beep() {
+  if (!cfg.alSound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume();
+    [0, 0.25, 0.5].forEach((d, i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + d; o.frequency.value = 880 - i * 150; g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.23); });
+  } catch (e) {}
+}
+function alRing() { // avisa una sola vez por alarma, si es de la última vela cerrada
+  const seen = cfg.alSeen && typeof cfg.alSeen === 'object' ? cfg.alSeen : (cfg.alSeen = {}), hit = [];
+  for (const tf of AL_TFS) {
+    const f = AL.res[tf] && AL.res[tf].fired, k = AL.sym + '|' + tf;
+    if (f && f.ago === 0 && f.t > (seen[k] || 0)) { seen[k] = f.t; hit.push(`${AL_NAME[tf]} (${AL.res[tf].score} de 6)`); }
+  }
+  if (!hit.length) return;
+  save(); const tx = `Alarma de venta en ${AL.sym}: ${hit.join(', ')}`;
+  $('toasttx').textContent = tx; $('toast').classList.add('open'); beep();
+  if (cfg.alSound && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('Chart App', { body: tx }); } catch (e) {} }
+}
+$('toastx').addEventListener('click', () => $('toast').classList.remove('open'));
+const alSnd = $('alsnd'), showSnd = () => { alSnd.setAttribute('aria-pressed', !!cfg.alSound); alSnd.textContent = cfg.alSound ? 'Sonido y avisos activados' : 'Activar sonido y avisos'; };
+alSnd.addEventListener('click', async () => {
+  cfg.alSound = !cfg.alSound; save(); showSnd(); beep();
+  if (cfg.alSound && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+});
+showSnd();
+document.addEventListener('pointerdown', () => { if (cfg.alSound && !actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} } }, { once: true });
+const setAl = open => { $('al').classList.toggle('open', open); $('albtn').setAttribute('aria-expanded', open); };
+$('albtn').addEventListener('click', () => setAl(!$('al').classList.contains('open')));
+$('alclose').addEventListener('click', () => setAl(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setAl(false); });
+if (chart) setInterval(alRefresh, 10000);
+
 // ---------- utilidades ----------
 function fmt(v, p) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('es-CL', { minimumFractionDigits: p, maximumFractionDigits: p }); }
 function fmtVol(v) { return v >= 1e9 ? fmt(v / 1e9, 2) + ' B' : v >= 1e6 ? fmt(v / 1e6, 2) + ' M' : v >= 1e3 ? fmt(v / 1e3, 2) + ' K' : fmt(v, 2); }
@@ -401,6 +605,7 @@ function reindex() { bars.forEach(b => { b.time = toTime(b.t); }); byTime = new 
 function calc() {
   const h = bars.map(b => b.h), l = bars.map(b => b.l), c = bars.map(b => b.c);
   ind = { e10: IND.ema(c, 10), e55: IND.ema(c, 55), e200: IND.ema(c, 200), sq: IND.squeeze(h, l, c), dm: IND.dmi(h, l, c, 14, 14) };
+  chartAlarm();
 }
 const sqzColor = i => { const v = ind.sq.val[i], p = ind.sq.val[i - 1] ?? 0; return v > 0 ? (v > p ? SQZ.up : SQZ.upw) : (v < p ? SQZ.dn : SQZ.dnw); };
 function pointsAt(i) {
@@ -432,13 +637,14 @@ function build() {
   if (!chart) return;
   const vr = chart.timeScale().getVisibleLogicalRange();
   for (const k in S) { try { chart.removeSeries(S[k]); } catch (e) {} }
-  S = {}; vp = null;
+  S = {}; vp = null; marks = null; caKey = '-';
   while (chart.panes().length > 1) chart.removePane(chart.panes().length - 1);
   chart.applyOptions({ leftPriceScale: { visible: false } });
   const pf = { type: 'custom', minMove: 10 ** -prec, formatter: v => fmt(v, prec) };
   S.candle = chart.addSeries(L.CandlestickSeries, { upColor: UP, downColor: DN, borderVisible: false, wickUpColor: UP, wickDownColor: DN, priceFormat: pf }, 0);
   if (cfg.vp) { vp = new VolumeProfile(); S.candle.attachPrimitive(vp); }
   S.candle.attachPrimitive(new Countdown());
+  if (cfg.al) { S.candle.attachPrimitive(new DivLines('pa', 'pb')); marks = L.createSeriesMarkers(S.candle, []); }
   if (cfg.vol) { S.vol = chart.addSeries(L.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 0); S.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } }); }
   if (cfg.ema) {
     S.e10 = chart.addSeries(L.LineSeries, { color: '#2962ff', lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pf }, 0);
@@ -449,6 +655,7 @@ function build() {
   if (cfg.sqz) {
     S.sqz = chart.addSeries(L.BaselineSeries, { baseValue: { type: 'price', price: 0 }, lineWidth: 2, priceFormat: pf, lastValueVisible: true, priceLineVisible: false, crosshairMarkerVisible: false }, p);
     S.sqz.attachPrimitive(new ZeroCrosses());
+    if (cfg.al) S.sqz.attachPrimitive(new DivLines('va', 'vb'));
     pane.sqz = p++;
   }
   if (cfg.adx) {
@@ -505,7 +712,7 @@ function place() {
 async function load() {
   if (!chart) return;
   const my = ++loadId; closeWS(); noMore = false; bars = []; ind = null;
-  msg.style.display = 'none'; setStatus('load', 'Cargando…');
+  msg.style.display = 'none'; setStatus('load', 'Cargando…'); alRefresh();
   try {
     const got = await getKlines(cfg.symbol, cfg.tf);
     if (my !== loadId) return;
@@ -588,7 +795,7 @@ const setSym = () => { const v = sym.value.toUpperCase().replace(/[^A-Z0-9]/g, '
 function openSymbol(v) { if (v === cfg.symbol) return; cfg.symbol = v; sym.value = v; save(); load(); markCur(); if (innerWidth <= 760) setWl(false); }
 sym.addEventListener('change', setSym);
 sym.addEventListener('keydown', e => { if (e.key === 'Enter') { sym.blur(); setSym(); } });
-[['t-ema', 'ema'], ['t-vp', 'vp'], ['t-vol', 'vol'], ['t-sqz', 'sqz'], ['t-adx', 'adx']].forEach(([id, k]) => {
+[['t-ema', 'ema'], ['t-vp', 'vp'], ['t-vol', 'vol'], ['t-sqz', 'sqz'], ['t-adx', 'adx'], ['t-al', 'al']].forEach(([id, k]) => {
   const c = $(id); c.checked = !!cfg[k];
   c.addEventListener('change', () => { cfg[k] = c.checked; save(); build(); legend(lastHover); });
 });
